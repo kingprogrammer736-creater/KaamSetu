@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KaamSetu: Skill Passport</title>
+<link href="https://fonts.googleapis.com/css2?family=Hind:wght@400;600&family=Rozha+One&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.24.7/babel.min.js"></script>
+<style>
+:root{--ink:#1d2433;--paper:#f6f3ee;--card:#fff;--indigo:#2b3a8c;--saffron:#e8912d;--green:#1f7a4d;--line:#d9d4c9;--mute:#5d6470}
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 Hind,system-ui,sans-serif;background:var(--paper);color:var(--ink)}
+header{background:var(--indigo);color:#fff;padding:14px 20px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+h1{font:28px 'Rozha One',serif;margin:0}h2{font:22px 'Rozha One',serif;margin:0 0 10px}h3{margin:0}
+nav button,.tabs button{background:none;border:0;color:inherit;padding:8px 14px;font:inherit;cursor:pointer;border-bottom:3px solid transparent}
+nav button.on{border-color:var(--saffron);font-weight:600}.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:16px;flex-wrap:wrap}
+.tabs button.on{border-color:var(--indigo);font-weight:600;color:var(--indigo)}
+main{max-width:900px;margin:0 auto;padding:20px}.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px;margin-bottom:12px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+label{display:block;font-weight:600;margin:10px 0 4px}input,select,textarea{width:100%;padding:9px;border:1px solid var(--line);border-radius:6px;font:inherit;background:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chip{border:1px solid var(--line);border-radius:99px;padding:4px 12px;cursor:pointer;background:#fff;font:inherit}
+.chip.on{background:var(--indigo);color:#fff;border-color:var(--indigo)}
+.btn{background:var(--saffron);color:#1d2433;border:0;border-radius:6px;padding:9px 16px;font:600 16px Hind,sans-serif;cursor:pointer}.btn:disabled{opacity:.5}
+.btn.alt{background:var(--indigo);color:#fff}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--saffron);outline-offset:2px}
+.badge{font-size:13px;padding:2px 10px;border-radius:99px;background:#eee;color:var(--mute);font-weight:600}.badge.assessed{background:#fdeccf;color:#8a5200}.badge.job_verified{background:#d6efe0;color:var(--green)}
+.score{font:26px 'Rozha One',serif;color:var(--indigo)}.mute{color:var(--mute);font-size:14px}.err{color:#b3261e;font-weight:600}.ok{color:var(--green);font-weight:600}
+</style></head><body><div id="root"></div>
+<script type="text/babel">
+const {useState,useEffect,useCallback}=React;
+const api=(p,m='GET',b)=>fetch('/api'+p,{method:m,headers:{'Content-Type':'application/json'},body:b?JSON.stringify(b):undefined}).then(async r=>{const d=await r.json();if(!r.ok)throw new Error(d.detail||'Request failed');return d});
+const LBL={claimed:'Claimed',assessed:'Evidence assessed',job_verified:'Job verified'};
+const Badge=({s})=><span className={'badge '+s}>{LBL[s]}</span>;
+const Msg=({m})=>m?<p className={m.err?'err':'ok'} role="status">{m.text}</p>:null;
+function Chips({options,value,onChange,single}){return <div className="chips">{options.map(o=>{const on=single?value===o:value.includes(o);return <button type="button" key={o} className={'chip'+(on?' on':'')} aria-pressed={on} onClick={()=>onChange(single?o:on?value.filter(x=>x!==o):[...value,o])}>{o}</button>})}</div>}
+
+function Passport({w}){return <div>
+ <div className="card"><h2>{w.name}</h2><p className="mute">{w.area} · Available {w.days.split(',').join(', ')}</p>
+ <h3>Skills</h3>{Object.entries(w.skills).map(([t,s])=><p key={t} className="row"><span>{t}</span><Badge s={s}/></p>)}</div>
+ <div className="card"><h3>Evidence</h3>{w.evidence.length?w.evidence.map(e=><p key={e.id}><b>{e.trade}:</b> {e.note} {e.link&&<a href={e.link} target="_blank" rel="noreferrer">link</a>}</p>):<p className="mute">No evidence yet. Add a work sample in the Add evidence tab.</p>}</div>
+ <div className="card"><h3>Verified work history</h3>{w.history.length?w.history.map((h,i)=><p key={i}>{h.title} for {h.employer} · {'★'.repeat(h.rating)} {h.feedback}</p>):<p className="mute">Complete a job to see it here.</p>}</div></div>}
+
+function Evidence({w,done}){const [f,setF]=useState({trade:Object.keys(w.skills)[0],note:'',link:''});const [m,setM]=useState();
+ const go=()=>api(`/workers/${w.id}/evidence`,'POST',f).then(()=>{setM({text:'Evidence saved'});setF({...f,note:'',link:''});done()}).catch(e=>setM({err:1,text:e.message}));
+ return <div className="card"><h2>Add evidence</h2><label>Skill</label><Chips single options={Object.keys(w.skills)} value={f.trade} onChange={trade=>setF({...f,trade})}/>
+ <label>What did you do?</label><textarea rows="3" value={f.note} onChange={e=>setF({...f,note:e.target.value})} placeholder="Example: Rewired a 3-room house, 2023"/>
+ <label>Photo or video link (optional)</label><input value={f.link} onChange={e=>setF({...f,link:e.target.value})}/>
+ <p><button className="btn" disabled={!f.note.trim()} onClick={go}>Save evidence</button></p><Msg m={m}/></div>}
+
+function Matches({w,done}){const [l,setL]=useState([]);const [m,setM]=useState();
+ const load=useCallback(()=>api(`/workers/${w.id}/matches`).then(setL),[w.id]);useEffect(()=>{load()},[load]);
+ const ap=id=>api(`/jobs/${id}/apply`,'POST',{worker_id:w.id}).then(load).catch(e=>setM({err:1,text:e.message}));
+ return <div><h2>Matched jobs</h2><Msg m={m}/>{!l.length&&<p className="mute">No open jobs match your skills yet.</p>}
+ {l.map(j=><div className="card row" key={j.id}><div><h3>{j.title}</h3><p className="mute">{j.employer} · {j.area} ({j.distance_km} km) · {j.pay}<br/>Needs {j.days.split(',').join(', ')} · you cover {j.days_covered} days</p></div>
+ <div style={{textAlign:'right'}}><div className="score">{j.score}/100</div>{j.application?<span className="badge">{j.application==='completed'?'Completed':'Applied'}</span>:<button className="btn" onClick={()=>ap(j.id)}>Apply</button>}</div></div>)}</div>}
+
+function NewWorker({meta,done}){const [f,setF]=useState({name:'',phone:'',area:meta.areas[0],days:['Mon','Tue','Wed','Thu','Fri'],skills:[],bio:''});const [m,setM]=useState();
+ const go=()=>api('/workers','POST',f).then(w=>done(w.id)).catch(e=>setM({err:1,text:e.message}));
+ return <div className="card"><h2>Create profile</h2><label>Name</label><input value={f.name} onChange={e=>setF({...f,name:e.target.value})}/>
+ <label>Phone (optional)</label><input value={f.phone} onChange={e=>setF({...f,phone:e.target.value})}/>
+ <label>Area</label><Chips single options={meta.areas} value={f.area} onChange={area=>setF({...f,area})}/>
+ <label>Skills</label><Chips options={meta.trades} value={f.skills} onChange={skills=>setF({...f,skills})}/>
+ <label>Days available</label><Chips options={meta.days} value={f.days} onChange={days=>setF({...f,days})}/>
+ <p><button className="btn" onClick={go}>Create passport</button></p><Msg m={m}/></div>}
+
+function Worker({meta}){const [ws,setWs]=useState([]);const [id,setId]=useState();const [tab,setTab]=useState('passport');
+ const load=useCallback(()=>api('/workers').then(x=>{setWs(x);setId(i=>i||x[0]?.id)}),[]);useEffect(()=>{load()},[load]);
+ const w=ws.find(x=>x.id===id);
+ return <div><div className="card"><label htmlFor="w">Signed in as</label><select id="w" value={id||''} onChange={e=>setId(+e.target.value)}>{ws.map(x=><option key={x.id} value={x.id}>{x.name} ({x.area})</option>)}</select></div>
+ <div className="tabs">{[['passport','Skill passport'],['jobs','Matched jobs'],['evidence','Add evidence'],['new','New profile']].map(([k,t])=><button key={k} className={tab===k?'on':''} onClick={()=>setTab(k)}>{t}</button>)}</div>
+ {tab==='new'?<NewWorker meta={meta} done={i=>{load().then(()=>{setId(i);setTab('passport')})}}/>:!w?<p>Loading…</p>:tab==='passport'?<Passport w={w}/>:tab==='jobs'?<Matches w={w} done={load}/>:<Evidence w={w} done={load}/>}</div>}
+
+function Employer({meta}){const [name,setName]=useState('Sai Traders');const [jobs,setJobs]=useState([]);const [talent,setTalent]=useState({});const [m,setM]=useState();
+ const [f,setF]=useState({title:'',trade:meta.trades[0],area:meta.areas[0],days:['Mon','Tue'],pay:'',description:''});const [rev,setRev]=useState({});
+ const load=useCallback(()=>api('/jobs?employer='+encodeURIComponent(name)).then(setJobs),[name]);useEffect(()=>{load()},[load]);
+ const post=()=>api('/jobs','POST',{...f,employer:name}).then(()=>{setF({...f,title:'',pay:''});setM({text:'Job posted'});load()}).catch(e=>setM({err:1,text:e.message}));
+ const done=a=>api(`/applications/${a.id}/complete`,'POST',{rating:+(rev[a.id]?.r||5),feedback:rev[a.id]?.f||''}).then(load).catch(e=>setM({err:1,text:e.message}));
+ return <div><div className="card"><label htmlFor="e">Employer name</label><input id="e" value={name} onChange={e=>setName(e.target.value)}/></div>
+ <div className="card"><h2>Post a job</h2><label>Job title</label><input value={f.title} onChange={e=>setF({...f,title:e.target.value})}/>
+ <label>Trade</label><Chips single options={meta.trades} value={f.trade} onChange={trade=>setF({...f,trade})}/><label>Area</label><Chips single options={meta.areas} value={f.area} onChange={area=>setF({...f,area})}/>
+ <label>Days needed</label><Chips options={meta.days} value={f.days} onChange={days=>setF({...f,days})}/><label>Pay</label><input value={f.pay} onChange={e=>setF({...f,pay:e.target.value})} placeholder="Rs 900/day"/>
+ <p><button className="btn" onClick={post}>Post job</button></p><Msg m={m}/></div>
+ <h2>Your jobs</h2>{!jobs.length&&<p className="mute">No jobs posted under this name yet.</p>}
+ {jobs.map(j=><div className="card" key={j.id}><div className="row"><div><h3>{j.title}</h3><p className="mute">{j.trade} · {j.area} · {j.pay}</p></div><span className="badge">{j.status}</span></div>
+ <button className="btn alt" onClick={()=>api(`/jobs/${j.id}/talent`).then(t=>setTalent({...talent,[j.id]:t}))}>Find talent</button>
+ {(talent[j.id]||[]).map(t=><p key={t.worker_id} className="row"><span>{t.name} · {t.area} ({t.distance_km} km) · {t.jobs_done} jobs done{t.verified_skill&&' · verified skill'}</span><b>{t.score}/100</b></p>)}
+ {j.applicants.map(a=><div key={a.id} className="row" style={{borderTop:'1px solid var(--line)',marginTop:10,paddingTop:10}}><span>{a.name} <span className="badge">{a.status}</span></span>
+ {a.status==='applied'&&<span className="row"><select aria-label="Rating" value={rev[a.id]?.r||5} onChange={e=>setRev({...rev,[a.id]:{...rev[a.id],r:e.target.value}})}>{[5,4,3,2,1].map(n=><option key={n}>{n}</option>)}</select>
+ <input aria-label="Feedback" placeholder="Feedback" value={rev[a.id]?.f||''} onChange={e=>setRev({...rev,[a.id]:{...rev[a.id],f:e.target.value}})}/><button className="btn" onClick={()=>done(a)}>Confirm completion</button></span>}</div>)}</div>)}</div>}
+
+function Assessor(){const [ws,setWs]=useState([]);const [m,setM]=useState();const load=()=>api('/workers').then(setWs);useEffect(()=>{load()},[]);
+ return <div><h2>Evidence review</h2><Msg m={m}/>{ws.map(w=><div className="card" key={w.id}><h3>{w.name}</h3>{Object.entries(w.skills).map(([t,s])=>{const ev=w.evidence.filter(e=>e.trade===t);return <div key={t} style={{marginTop:8}}><div className="row"><span>{t} <Badge s={s}/></span>
+ {s==='claimed'&&<button className="btn" disabled={!ev.length} onClick={()=>api(`/workers/${w.id}/skills/${t}/assess`,'POST').then(load).catch(e=>setM({err:1,text:e.message}))}>Mark assessed</button>}</div>
+ {ev.map(e=><p key={e.id} className="mute">“{e.note}”</p>)}{!ev.length&&<p className="mute">No evidence submitted</p>}</div>})}</div>)}</div>}
+
+function App(){const [role,setRole]=useState('worker');const [meta,setMeta]=useState();useEffect(()=>{api('/meta').then(setMeta)},[]);
+ return <><header><h1>KaamSetu</h1><nav>{[['worker','Worker'],['employer','Employer'],['assessor','Assessor']].map(([k,t])=><button key={k} className={role===k?'on':''} onClick={()=>setRole(k)}>{t}</button>)}</nav></header>
+ <main>{!meta?<p>Loading…</p>:role==='worker'?<Worker meta={meta}/>:role==='employer'?<Employer meta={meta}/>:<Assessor/>}
+ <p className="mute">Prototype: no sign-in, no file upload. Voice and Indic-language onboarding are planned.</p></main></>}
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script></body></html>
